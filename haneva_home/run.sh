@@ -19,7 +19,7 @@ elif [ -f "$MIGRATION_ARCHIVE" ]; then
       [ -e "$entry" ] || continue
       name="$(basename "$entry")"
       case "$name" in
-        options.json|calendar.db|shopping.db|haneva_profiles.db|.haneva_budget_migrated)
+        options.json|calendar.db|shopping.db|haneva_profiles.db|haneva_christmas.db|haneva_christmas_images|.haneva_budget_migrated)
           continue
           ;;
       esac
@@ -36,6 +36,7 @@ elif [ -f "$MIGRATION_ARCHIVE" ]; then
 fi
 
 python3 /app/seed_holidays.py
+python3 /app/export_christmas.py
 
 if [ "$BUDGET_MODE" = "embedded" ]; then
   echo "Haneva: spouštím vestavěný Rozpočet domácnosti na 127.0.0.1:8099."

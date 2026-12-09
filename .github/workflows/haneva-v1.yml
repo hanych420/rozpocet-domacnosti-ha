@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'haneva_home/**'
+      - 'haneva_christmas/**'
       - '.github/workflows/haneva-v1.yml'
   workflow_dispatch:
 
@@ -16,10 +17,36 @@ jobs:
         with:
           python-version: '3.12'
       - name: Compile Python
-        run: python -m compileall -q haneva_home
+        run: python -m compileall -q haneva_home haneva_christmas
+      - name: Test Christmas data and HTTP routing
+        run: |
+          python -m pip install Pillow
+          python -m unittest discover -s haneva_christmas
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build Home Assistant add-on image
         run: docker build -t haneva-home:test haneva_home
+      - name: Build isolated Christmas add-on image
+        run: docker build -t haneva-christmas:test haneva_christmas
+      - name: Verify the Linux network restriction and live HTTP routes
+        run: |
+          docker run --rm --entrypoint chroot haneva-christmas:test /sandbox /usr/bin/python3 -c "
+          import sys, socket, errno
+          sys.path.insert(0, '/app')
+          from sandbox import drop_privileges, isolate_network
+          drop_privileges()
+          isolate_network()
+          try:
+              socket.socket()
+          except OSError as exc:
+              assert exc.errno == errno.EPERM, exc
+          else:
+              raise AssertionError('New network sockets must be denied')
+          "
+          docker run -d --name christmas -p 127.0.0.1:8127:8127 haneva-christmas:test
+          trap 'docker logs christmas' EXIT
+          curl --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 -fsS -H 'Host: vanoce.haneva.cz' http://127.0.0.1:8127/ -o /dev/null
+          test "$(curl -sS -H 'Host: vanoce.haneva.cz' http://127.0.0.1:8127/api/domov -o /dev/null -w '%{http_code}')" = 404
+          curl -fsS -H 'Host: vanoce.haneva.cz' -H 'X-Christmas-User: honzicek' http://127.0.0.1:8127/api/v1/christmas -o /dev/null

@@ -302,13 +302,12 @@ def save_wish_image(wish_id, actor, original_name, body):
     image_name = f"{uuid.uuid4().hex}.webp"
     target = Path(IMAGE_DIR) / image_name
     try:
-        with Image.open(BytesIO(body)) as image:
-            image.load()
-            image = ImageOps.exif_transpose(image)
+        with Image.open(BytesIO(body), formats=("JPEG", "PNG", "WEBP")) as image:
             if image.width < 64 or image.height < 64:
                 raise ValueError("Fotka je příliš malá.")
             if image.width * image.height > 40_000_000:
                 raise ValueError("Fotka má příliš vysoké rozlišení.")
+            image = ImageOps.exif_transpose(image)
             image = image.convert("RGB")
             image.thumbnail((1600, 1600), getattr(Image, "Resampling", Image).LANCZOS)
             image.save(target, "WEBP", quality=88, method=4)
